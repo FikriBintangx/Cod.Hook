@@ -1,0 +1,129 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = "file:./dev.db"
+}
+
+// 1. Settings Global (Ditambahin token WA, Discord, Proxy, dll)
+model Settings {
+  id                String   @id @default("system-settings")
+  scanIntervalMins  Int      @default(5)
+  antiScamKeywords  String   @default("minus,bypass,locked,iCloud")
+  minProfitThreshold Int     @default(0)
+  locationSlug      String   @default("jakarta")
+  
+  // Fitur Baru: Notifikasi & Integrasi
+  whatsappToken     String?
+  whatsappNumber    String?
+  discordWebhook    String?
+  telegramBotToken  String?
+  telegramChatId    String?
+  
+  // Fitur Baru: AI & Scraper Control
+  useProxy          Boolean  @default(false)
+  scamDetectionLevel Int     @default(1) // 1: Low, 2: Medium, 3: AI
+  useOCR            Boolean  @default(false)
+  autoInquiry       Boolean  @default(false)
+  autoInquiryMsg    String   @default("Halo, unit masih ada?")
+  
+  updatedAt         DateTime @updatedAt
+}
+
+// 2. Akun Facebook (Buat Fitur Rotasi Akun)
+model FBAccount {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  password  String
+  cookies   String?  // Simpan JSON cookies buat auto-login
+  status    String   @default("ACTIVE") // ACTIVE, BANNED, CHALLENGE
+  lastUsed  DateTime @default(now())
+  createdAt DateTime @default(now())
+}
+
+// 3. Proxy (Buat Fitur Rotasi IP)
+model Proxy {
+  id        String   @id @default(cuid())
+  host      String
+  port      Int
+  username  String?
+  password  String?
+  status    String   @default("ACTIVE")
+  lastUsed  DateTime @default(now())
+}
+
+// 4. Target Pencarian
+model SearchTarget {
+  id          String   @id @default(cuid())
+  model       String
+  maxPrice    Int
+  targetPrice Int
+  keywords    String?
+  isActive    Boolean  @default(true)
+  listings    Listing[]
+  createdAt   DateTime @default(now())
+}
+
+// 5. Riwayat Temuan (Ditambahin info BH, Kondisi, dll)
+model Listing {
+  id              String   @id // FB Listing ID
+  fbId            String   @unique
+  title           String
+  price           Int
+  location        String
+  url             String
+  imageUrl        String?
+  
+  // Info Detail (Hasil AI/OCR)
+  bh              Int?     // Battery Health
+  condition       String?  // Mulus, Lecet, Retak, dll
+  storage         String?  // 64GB, 128GB, dll
+  isScam          Boolean  @default(false)
+  scamScore       Int      @default(0)
+  sellerName      String?
+  sellerJoined    String?
+  sellerRating    Float?
+  
+  // Business Logic
+  profit          Int      @default(0)
+  isNotified      Boolean  @default(false)
+  status          String   @default("FOUND") // FOUND, BOUGHT, SOLD, IGNORED
+  
+  searchTargetId  String
+  searchTarget    SearchTarget @relation(fields: [searchTargetId], references: [id])
+  
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+}
+
+// 6. Inventori (Buat Fitur Stok & Jual)
+model Inventory {
+  id            String   @id @default(cuid())
+  listingId     String   @unique
+  buyPrice      Int
+  repairCost    Int      @default(0)
+  sellPrice     Int?
+  soldAt        DateTime?
+  buyerInfo     String?
+  profitNet     Int      @default(0)
+  createdAt     DateTime @default(now())
+}
+
+// 7. Laporan Harian (Buat Fitur Reporting)
+model DailyStats {
+  date          DateTime @id @default(now())
+  totalScanned  Int      @default(0)
+  totalHits     Int      @default(0)
+  potentialProfit Int    @default(0)
+  realizedProfit  Int    @default(0)
+}
+
+// 8. Log Sistem
+model Log {
+  id        String   @id @default(cuid())
+  message   String
+  level     String   @default("INFO")
+  timestamp DateTime @default(now())
+}
